@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
+<title>Planejador de topologia</title>
+<meta name="claude:search" content="Ferramenta em que a pessoa descreve uma rede em português e recebe o desenho da topologia e configura por conta própria, etapa por etapa, com orientação e correção, em temas como OSPF, BGP, VLAN ou rota estática em MikroTik, Cisco ou Huawei. Laboratório guiado de redes.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#eef2f4;--panel:#fff;--fg:#15232d;--mute:#566975;--line:#cdd8de;--accent:#0b6e99;--onaccent:#fff;--warn:#8a5a00;--warnbg:#fff4d6;--term:#0e1a22;--termfg:#d5e6ee;
+--sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1217;--panel:#131e26;--fg:#e3edf2;--mute:#93a8b5;--line:#2a3b46;--accent:#4cb8e3;--onaccent:#06131b;--warn:#f0c46b;--warnbg:#2b2413;--term:#05090c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1217;--panel:#131e26;--fg:#e3edf2;--mute:#93a8b5;--line:#2a3b46;--accent:#4cb8e3;--onaccent:#06131b;--warn:#f0c46b;--warnbg:#2b2413;--term:#05090c;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans)}
+main{max-width:1100px;margin:auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1{font-size:28px;margin:0;line-height:1.2}h2{font-size:18px;margin:0}h3{font-size:15px;margin:0}p{margin:0;max-width:75ch}ul{margin:0;padding-left:20px;max-width:75ch}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+textarea,input{font:inherit;width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:10px}
+textarea{min-height:130px;resize:vertical}
+button{font:inherit;border:1px solid var(--line);border-radius:4px;padding:6px 14px;background:var(--panel);color:var(--fg);cursor:pointer}
+button.go{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input{flex:1;min-width:220px}
+.note{color:var(--mute);font-size:13px}
+.warn{background:var(--warnbg);border-color:var(--warn)}.warn h2{color:var(--warn)}
+.scroll{overflow-x:auto}
+svg{display:block;margin:auto;max-width:none}
+svg text{fill:var(--fg);font:12px var(--mono)}svg .m{fill:var(--mute);font-size:11px}svg text{paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+svg .site{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
+svg .node{fill:var(--panel);stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}svg .stroke{fill:none}svg .bg{fill:var(--panel);stroke:none}
+svg .link{stroke:var(--mute);stroke-width:2.5;fill:none}svg .wireless{stroke:var(--accent);stroke-dasharray:3 7;stroke-linecap:round;stroke-width:4}svg .tunnel{stroke-dasharray:10 5}
+ol.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:18px;counter-reset:s}
+ol.steps>li{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:14px;min-width:0}
+ol.steps h3::before{counter-increment:s;content:counter(s) ". "}
+li.locked{color:var(--mute)}li h3 .m{font-weight:400}
+textarea.term{background:var(--term);color:var(--termfg);font:13px/1.7 var(--mono);min-height:140px}
+.fb{border:1px solid var(--line);border-radius:4px;padding:10px;display:flex;flex-direction:column;gap:6px}
+pre{margin:0;background:var(--term);color:var(--termfg);border-radius:4px;padding:12px;overflow-x:auto;font:13px/1.7 var(--mono)}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Planejador de topologia</h1>
+<p>Descreva o cenário e o que você quer configurar. A topologia é desenhada e você configura, uma etapa por vez, com orientação.</p>
+</header>
+<section>
+<label for="desc"><h3>Seu cenário</h3></label>
+<textarea id="desc">Preciso fechar OSPF entre dois concentradores que hoje estão em bridge.
+Concentrador A: um MikroTik de borda e um rádio AP.
+Concentrador B: um MikroTik de borda e um rádio Station conectado no AP do concentrador A.</textarea>
+<div class="row"><button class="go" id="go">Montar o exercício</button><button id="stop" hidden>Parar</button><span class="note" id="status" role="status">Abaixo está o exercício de exemplo deste cenário.</span></div>
+<p class="note">Não cole senhas, chaves nem IPs sensíveis: o texto é enviado ao Claude, usando a conta de quem está com a página aberta.</p>
+</section>
+<section><h2 id="title">Topologia</h2><div class="scroll"><svg id="topo" role="img" aria-label="Desenho da topologia"></svg></div></section>
+<section id="assumeBox" hidden><h2>Premissas (confira antes)</h2><ul id="assume"></ul></section>
+<section class="warn" id="riskBox" hidden><h2>Riscos</h2><ul id="risk"></ul></section>
+<section id="stepBox" hidden>
+<div class="row" style="justify-content:space-between"><h2 id="progress">Etapas</h2><button id="restart">Recomeçar</button></div>
+<ol class="steps" id="steps"></ol>
+</section>
+<section id="adjustBox"><label for="adj"><h3>Ajustar o cenário</h3></label><div class="row"><input id="adj" placeholder="Ex.: a rede atual é 192.168.88.0/24 e o rádio é Ubiquiti"><button id="redo">Ajustar</button></div></section>
+<p class="note">O exercício e a correção são feitos por IA e podem errar. Isto é treino: confira na documentação antes de aplicar em produção.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const EXAMPLE=[
+{type:'title',text:'OSPF entre os concentradores A e B'},
+{type:'node',id:'net',label:'Internet',role:'internet',site:'',x:0,y:0},
+{type:'node',id:'ra',label:'Borda A',role:'router',site:'Concentrador A',x:1,y:0,info:'lo 10.255.255.1'},
+{type:'node',id:'ap',label:'Rádio AP',role:'ap',site:'Concentrador A',x:2,y:0,info:'10.255.0.3'},
+{type:'node',id:'st',label:'Rádio Station',role:'station',site:'Concentrador B',x:3,y:0,info:'10.255.0.4'},
+{type:'node',id:'rb',label:'Borda B',role:'router',site:'Concentrador B',x:4,y:0,info:'lo 10.255.255.2'},
+{type:'node',id:'la',label:'Clientes A',role:'client',site:'Concentrador A',x:1,y:1,info:'172.16.10.0/24'},
+{type:'node',id:'lb',label:'Clientes B',role:'client',site:'Concentrador B',x:4,y:1,info:'172.16.20.0/24'},
+{type:'link',a:'net',b:'ra'},{type:'link',a:'ra',b:'ap',label:'ether2 .1'},{type:'link',a:'ap',b:'st',kind:'wireless',label:'10.255.0.0/29'},{type:'link',a:'st',b:'rb',label:'ether2 .2'},{type:'link',a:'ra',b:'la',label:'ether3'},{type:'link',a:'rb',b:'lb',label:'ether3'},
+{type:'assume',text:'RouterOS v7 nos dois MikroTik. Porta ether2 ligada ao rádio e ether3 à rede de clientes (troque pelos seus nomes).'},
+{type:'assume',text:'Os rádios continuam em bridge transparente. O OSPF roda só entre os MikroTik, por cima do enlace.'},
+{type:'assume',text:'A Borda A tem a saída para a internet. Os endereços são de exemplo.'},
+{type:'risk',text:'Há queda de tráfego na migração. Faça em janela de manutenção e com acesso local (ou MAC-WinBox) ao concentrador B.'},
+{type:'risk',text:'Depois de rotear, A e B não podem usar a mesma sub-rede de clientes. O B precisa de faixa, gateway e DHCP próprios.'},
+{type:'risk',text:'Se precisar reverter, carregue o backup da primeira etapa e volte os IPs antigos dos rádios.'},
+{type:'risk',text:'Usamos /29 no enlace para os rádios terem IP de gerência junto dos dois roteadores.'},
+{type:'step',title:'Fazer backup e levantar o que existe',device:'Borda A e Borda B',goal:'Gere um export e um backup com o nome antes-ospf. Depois liste as portas de bridge, os endereços IP e os servidores DHCP.',hint:'O export é um arquivo de texto e o backup é binário. Os dois têm menus diferentes.',gui:false,answer:['/export file=antes-ospf','/system backup save name=antes-ospf','/interface bridge port print','/ip address print','/ip dhcp-server print']},
+{type:'step',title:'Ajustar a gerência dos rádios',device:'Rádio AP e Rádio Station',goal:'Mantenha os dois rádios em bridge. Dê a eles os IPs de gerência do desenho, cada um com o roteador do seu lado como gateway. Descreva abaixo o que você configurou.',hint:'Pense em qual rádio perder primeiro deixaria você sem acesso ao outro.',gui:true,answer:['Rádios seguem em bridge. AP 10.255.0.3/29 gateway 10.255.0.1; Station 10.255.0.4/29 gateway 10.255.0.2; Station primeiro, com acesso local.']},
+{type:'step',title:'Preparar a Borda B',device:'Borda B',goal:'Tire a ether2 da bridge e dê a ela o IP .2 do enlace. Crie uma interface loopback com o IP do desenho e coloque o gateway dos clientes B (.1) na ether3.',hint:'Porta que pertence a uma bridge não deve receber IP. No RouterOS, a loopback pode ser uma bridge vazia.',gui:false,answer:['/interface bridge port remove [find interface=ether2]','/ip address add address=10.255.0.2/29 interface=ether2','/interface bridge add name=loopback','/ip address add address=10.255.255.2/32 interface=loopback','/ip address add address=172.16.20.1/24 interface=ether3']},
+{type:'step',title:'Preparar a Borda A',device:'Borda A',goal:'Repita a preparação no lado A, com o IP .1 no enlace e o gateway dos clientes A na ether3. Teste o ping até a Borda B.',hint:'Use os endereços do lado A que aparecem no desenho.',gui:false,answer:['/interface bridge port remove [find interface=ether2]','/ip address add address=10.255.0.1/29 interface=ether2','/interface bridge add name=loopback','/ip address add address=10.255.255.1/32 interface=loopback','/ip address add address=172.16.10.1/24 interface=ether3','/ping 10.255.0.2']},
+{type:'step',title:'Ativar o OSPF na Borda A',device:'Borda A',goal:'Crie a instância OSPF v2 ospf-v2 com router-id igual à loopback e a área backbone. O enlace é ponto a ponto; clientes e loopback são passivos. A Borda A também deve anunciar a rota padrão enquanto tiver uma.',hint:'No RouterOS v7 são três itens: instance, area e interface-template.',gui:false,answer:['/routing ospf instance add name=ospf-v2 version=2 router-id=10.255.255.1 originate-default=if-installed','/routing ospf area add name=backbone area-id=0.0.0.0 instance=ospf-v2','/routing ospf interface-template add area=backbone interfaces=ether2 type=ptp','/routing ospf interface-template add area=backbone interfaces=ether3 passive','/routing ospf interface-template add area=backbone interfaces=loopback passive']},
+{type:'step',title:'Ativar o OSPF na Borda B',device:'Borda B',goal:'Faça o OSPF da Borda B na mesma área, com o mesmo tipo de rede. Ela não anuncia rota padrão.',hint:'Compare com o que você fez na Borda A e troque o router-id.',gui:false,answer:['/routing ospf instance add name=ospf-v2 version=2 router-id=10.255.255.2','/routing ospf area add name=backbone area-id=0.0.0.0 instance=ospf-v2','/routing ospf interface-template add area=backbone interfaces=ether2 type=ptp','/routing ospf interface-template add area=backbone interfaces=ether3 passive','/routing ospf interface-template add area=backbone interfaces=loopback passive']},
+{type:'step',title:'Criar o DHCP dos clientes do B',device:'Borda B',goal:'Crie o pool pool-b (.10 a .250), o servidor DHCP dhcp-b na ether3 e a rede com gateway e DNS 1.1.1.1.',hint:'São três menus: o pool, o dhcp-server e a network do dhcp-server.',gui:false,answer:['/ip pool add name=pool-b ranges=172.16.20.10-172.16.20.250','/ip dhcp-server add name=dhcp-b interface=ether3 address-pool=pool-b disabled=no','/ip dhcp-server network add address=172.16.20.0/24 gateway=172.16.20.1 dns-server=1.1.1.1']},
+{type:'step',title:'Validar',device:'Borda A e Borda B',goal:'Confira a vizinhança, as rotas aprendidas por OSPF e o ping de A até o gateway dos clientes B saindo pelo IP dos clientes A. Revise também o NAT.',hint:'O vizinho precisa chegar em Full. No ping, escolha o endereço de origem.',gui:false,answer:['/routing ospf neighbor print','/ip route print where ospf','/ping 172.16.20.1 src-address=172.16.10.1','/ip firewall nat print']}
+];
+const NS='http://www.w3.org/2000/svg';
+let nodes,links,lines=[],count;
+const el=(tag,attrs,text)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e};
+const str=(v,n=60)=>String(v??'').slice(0,n);
+const clamp=(v,m)=>Math.max(0,Math.min(m,Math.round(+v)||0));
+function reset(){
+  nodes=new Map();links=[];lines=[];count=0;steps=[];resetProgress();
+  for(const id of['assume','risk','steps'])$(id).textContent='';
+  for(const id of['assumeBox','riskBox','stepBox'])$(id).hidden=true;
+  $('title').textContent='Topologia';draw();
+}
+/* ícones desenhados ao redor do ponto central (0,0); [tag, atributos, só traço] */
+const P=(d,line)=>['path',{d},line],C=(cx,cy,r)=>['circle',{cx,cy,r}],R=(x,y,width,height,rx=3)=>['rect',{x,y,width,height,rx}];
+const person=(x,y)=>[P(`M${x-11} ${y+18}v-4a11 10 0 0 1 22 0v4z`),C(x,y-5,6.5)];
+const ICONS={
+  internet:[P('M-28 18C-44 18-43-4-26-4C-26-24 0-30 9-14C20-24 38-14 32-2C46 0 43 18 28 18Z')],
+  router:[P('M-30-8V10A30 10 0 0 0 30 10V-8'),['ellipse',{cx:0,cy:-8,rx:30,ry:11}],P('M-17-8H-5M-9-11L-5-8L-9-5M17-8H5M9-11L5-8L9-5M0-17V-12M0 1V-4',true)],
+  ap:[P('M-12 20L0-10L12 20M-7 8H7M-10 15H10',true),C(0,-13,4),P('M-9-21Q-15-13-9-5M9-21Q15-13 9-5M-16-26Q-26-13-16 0M16-26Q26-13 16 0',true)],
+  station:[P('M-2-22C-20-14-20 10-2 18Z'),P('M-2-2H14M2 6L2 22M-8 22H12',true),C(15,-2,3),P('M-22-12Q-28-2-22 8M-29-18Q-39-2-29 14',true)],
+  client:[...person(-19,0),...person(19,0),...person(0,3)],
+  switch:[R(-32,-14,64,28),P('M-20-5H16M11-9L16-5L11-1M20 6H-16M-11 2L-16 6L-11 10',true)],
+  olt:[R(-32,-15,64,30),P('M-23-6h6M-11-6h6M1-6h6M13-6h6M-23 6H23',true)],
+  server:[R(-20,-22,40,14),R(-20,-7,40,14),R(-20,8,40,14),P('M-12-15h2M-12 0h2M-12 15h2',true)]
+};
+function icon(role,x,y,flip){
+  const g=el('g',{transform:`translate(${x} ${y})`+(flip?' scale(-1 1)':'')});
+  g.append(el('rect',{class:'bg',x:-30,y:-20,width:60,height:40,rx:14}));
+  for(const[tag,attrs,line]of ICONS[role]||[R(-30,-18,60,36)])g.append(el(tag,{...attrs,class:'node'+(line?' stroke':'')}));
+  return g;
+}
+function draw(){
+  const svg=$('topo');svg.textContent='';
+  if(!nodes.size){svg.setAttribute('width',300);svg.setAttribute('height',80);svg.append(el('text',{x:150,y:44,'text-anchor':'middle',class:'m'},'O desenho aparece aqui.'));return}
+  const all=[...nodes.values()],W=176,H=145,w=(Math.max(...all.map(n=>n.x))+1)*W,h=(Math.max(...all.map(n=>n.y))+1)*H+36;
+  svg.setAttribute('width',w);svg.setAttribute('height',h);
+  const at=n=>[n.x*W+W/2,n.y*H+78];
+  const sites={};all.forEach(n=>n.site&&(sites[n.site]??=[]).push(n));
+  for(const[name,list]of Object.entries(sites)){
+    const xs=list.map(n=>at(n)[0]),ys=list.map(n=>at(n)[1]),x=Math.min(...xs)-78,y=Math.min(...ys)-64;
+    svg.append(el('rect',{class:'site',x,y,width:Math.max(...xs)+78-x,height:Math.max(...ys)+66-y,rx:8}),el('text',{class:'m',x:x+8,y:y+15},name));
+  }
+  const labels=[];
+  for(const l of links){const a=nodes.get(l.a),b=nodes.get(l.b);if(!a||!b)continue;
+    const[x1,y1]=at(a),[x2,y2]=at(b);
+    svg.append(el('line',{class:'link '+(l.kind==='wireless'?'wireless':l.kind==='tunnel'?'tunnel':''),x1,y1,x2,y2}));
+    if(l.label)labels.push(el('text',{class:'m',x:(x1+x2)/2,y:y1===y2?y1-32:(y1+y2)/2+14,'text-anchor':x1===x2?'start':'middle',dx:x1===x2?6:0},l.label));
+  }
+  for(const n of all){const[x,y]=at(n);
+    /* a antena da station aponta para o rádio com quem ela fala */
+    const peer=links.filter(l=>l.kind==='wireless'&&(l.a===String(n.id)||l.b===String(n.id))).map(l=>nodes.get(l.a===String(n.id)?l.b:l.a))[0];
+    svg.append(icon(Object.hasOwn(ICONS,n.role)?n.role:'',x,y,n.role==='station'&&peer&&peer.x>n.x),el('text',{x,y:y+37,'text-anchor':'middle'},str(n.label,16)));
+    if(n.info)svg.append(el('text',{class:'m',x,y:y+52,'text-anchor':'middle'},str(n.info,22)));
+  }
+  svg.append(...labels);
+}
+function item(list,box,text){const li=document.createElement('li');li.textContent=text;$(list).append(li);$(box).hidden=false}
+let steps=[],cur=0,done=[],busyCheck=false;
+const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const answers=o=>Array.isArray(o.answer)?o.answer.map(String):[];
+/* compara comandos sem depender da barra inicial, de espaços ou da ordem dos parâmetros */
+const norm=l=>{const t=l.trim().replace(/^\//,'').replace(/\s+/g,' ').split(' ');return t.filter(x=>!x.includes('=')).join(' ')+' | '+t.filter(x=>x.includes('=')).sort().join(' ')};
+/* nunca mostra uma linha do gabarito dentro da orientação */
+const hide=(o,text)=>answers(o).reduce((t,a)=>a.includes(' ')?t.split(a).join('[comando oculto]'):t,str(text,900));
+function localCheck(o,typed){
+  if(o.gui)return{ok:false,feedback:'Esta etapa é feita na tela do rádio e não tem correção automática aqui. Use “Pular etapa” quando terminar.'};
+  const mine=typed.split('\n').filter(x=>x.trim()).map(norm),need=answers(o).map(norm);
+  const hit=need.filter(n=>mine.includes(n)).length,extra=mine.map((m,i)=>need.includes(m)?0:i+1).filter(Boolean);
+  return{ok:hit===need.length,feedback:hit===need.length?'Todos os comandos da etapa conferem.':hit+' de '+need.length+' comandos conferem.'+(extra.length?' Revise as linhas: '+extra.join(', ')+'.':' Ainda falta configurar algo.')+' A correção sem o Claude exige os comandos completos, sem abreviar.'};
+}
+async function check(o,typed,box,ask){
+  if(busyCheck)return;
+  const say=(t,extra)=>{box.hidden=false;box.textContent='';box.append(make('span',t));if(extra)box.append(extra)};
+  if(!typed.trim()&&!ask){say('Digite os seus comandos primeiro.');return}
+  let res;const run=steps,at=cur;
+  if(!sample){res=ask?{feedback:o.hint||'Releia o objetivo e o desenho.'}:localCheck(o,typed)}
+  else{
+    busyCheck=true;say(ask?'Pensando em uma dica…':'Conferindo…');
+    const ctx={topologia:lines.filter(l=>l.type==='node'||l.type==='link'||l.type==='assume'),feito:done.map(d=>({onde:d.device,comandos:d.typed}))};
+    try{
+      res=await sample.json('Você é um instrutor de redes. O aluno precisa descobrir os comandos sozinho. NUNCA escreva o comando correto, completo ou parcial com valores; pode citar o conceito, o menu ou o nome de um parâmetro. Aceite abreviações válidas e formas equivalentes de resolver o objetivo, mesmo diferentes do gabarito.\nContexto: '+JSON.stringify(ctx)+'\nEtapa: '+JSON.stringify(o)+'\nO que o aluno digitou:\n'+typed.slice(0,4000)+'\n'+(ask?'O aluno pediu uma dica. Aponte o próximo ponto a pensar. Use ok=false.':'Avalie se o objetivo da etapa foi cumprido.')+'\nResponda só com JSON: {"ok":true ou false,"feedback":"orientação curta em português","output":"saída simulada dos comandos de consulta digitados, ou vazio"}',{cache:false});
+    }catch(e){busyCheck=false;say(e.code==='rate_limited'?'Limite de uso atingido. Tente de novo mais tarde.':'Não consegui conferir agora. Tente de novo.');return}
+    busyCheck=false;
+  }
+  if(run!==steps||at!==cur)return;
+  const out=res.output?make('pre',str(res.output,2000)):null;
+  if(res.ok===true&&!ask){advance(o,typed,hide(o,res.feedback),out?out.textContent:'');return}
+  say(hide(o,res.feedback||'Revise e tente de novo.'),out);
+}
+let last=null,draft='';
+function advance(o,typed,feedback,output){done.push({title:o.title,device:o.device,typed});last={feedback,output};draft='';cur++;renderSteps()}
+function renderSteps(){
+  const ol=$('steps');ol.textContent='';$('stepBox').hidden=!steps.length;
+  $('progress').textContent=cur>=steps.length&&steps.length?'Exercício concluído':'Etapa '+(cur+1)+' de '+steps.length;
+  steps.forEach((o,i)=>{
+    const li=make('li',null,i>cur?'locked':'');li.append(make('h3',str(o.title,120)+(i<cur?' (feita)':'')));ol.append(li);
+    if(i<cur){if(done[i]&&done[i].typed.trim())li.append(make('pre',done[i].typed));
+      if(i===cur-1&&last){li.append(make('p',last.feedback||'Certo.'));if(last.output)li.append(make('pre',last.output))}return}
+    if(i>cur)return;
+    li.append(make('span','Onde: '+str(o.device,80),'note'),make('p',str(o.goal,900)));
+    const t=make('textarea',null,'term');t.id='cmd';t.value=draft;t.spellcheck=false;t.setAttribute('autocapitalize','off');
+    t.setAttribute('aria-label','Seus comandos');t.placeholder=o.gui?'Descreva o que você configurou':'Digite seus comandos, um por linha. Ctrl+Enter confere.';
+    t.oninput=()=>draft=t.value;
+    const box=make('div',null,'fb');box.hidden=true;box.setAttribute('role','status');
+    const row=make('div',null,'row'),btn=(label,fn,cls)=>{const b=make('button',label,cls);b.onclick=fn;row.append(b)};
+    btn('Conferir',()=>check(o,t.value,box,false),'go');btn('Pedir dica',()=>check(o,t.value,box,true));btn('Pular etapa',()=>advance(o,t.value,'Etapa pulada.',''));
+    t.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();check(o,t.value,box,false)}};
+    li.append(t,row,box);
+  });
+}
+function resetProgress(){cur=0;done=[];last=null;draft=''}
+function apply(o){
+  if(!o||typeof o!=='object')return;
+  if(o.type==='title')$('title').textContent=str(o.text,100);
+  else if(o.type==='node'&&o.id&&nodes.size<40){nodes.set(String(o.id),{...o,site:str(o.site,30),x:clamp(o.x,9),y:clamp(o.y,6)});draw()}
+  else if(o.type==='link'){links.push({a:String(o.a),b:String(o.b),kind:o.kind,label:str(o.label,24)});draw()}
+  else if(o.type==='assume')item('assume','assumeBox',str(o.text,500));
+  else if(o.type==='risk')item('risk','riskBox',str(o.text,500));
+  else if(o.type==='step'&&steps.length<20){steps.push(o);renderSteps()}
+  else return;
+  lines.push(o);count++;
+}
+function feed(line){try{apply(JSON.parse(line.trim().replace(/,$/,'')))}catch(e){}}
+const RULES=`Você é um engenheiro de redes de provedor. A partir do cenário descrito, desenhe a topologia e monte o passo a passo de configuração do que foi pedido. Escreva em português do Brasil.
+Responda SOMENTE com um objeto JSON por linha (NDJSON), sem markdown e sem texto fora do JSON, nesta ordem:
+{"type":"title","text":"..."}
+{"type":"node","id":"ra","label":"até 16 caracteres","role":"router|ap|station|switch|olt|client|internet|server","site":"nome do local ou vazio","x":0,"y":0,"info":"IP ou detalhe curto"}
+{"type":"link","a":"id","b":"id","kind":"cable|wireless|tunnel","label":"até 22 caracteres"}
+{"type":"assume","text":"..."}
+{"type":"risk","text":"..."}
+{"type":"step","title":"...","device":"onde executar","goal":"o que o aluno precisa alcançar, com os valores (IPs, nomes, portas), sem nenhum comando","hint":"dica conceitual, sem o comando","gui":false,"answer":["um comando por item (gabarito oculto)"]}
+Regras do desenho: x é a coluna (0 a 9) e y a linha (0 a 6); dois nós nunca na mesma posição; o caminho principal vai da esquerda para a direita na linha 0; nós do mesmo local ficam em posições vizinhas.
+Regras técnicas: use a sintaxe correta do fabricante e versão informados (se não informados, assuma e declare em "assume"; MikroTik = RouterOS v7). Não invente comandos; se não tiver certeza da sintaxe, diga isso no "why". Isto é um exercício: o aluno não vê o gabarito, então title, goal, hint, assume e risk nunca podem conter comandos. Use gui=true quando a etapa for feita em tela gráfica. Comece por backup e termine com validação. Aponte o que derruba tráfego ou acesso de gerência e ordene os passos para não se trancar fora. Explique em um "risk" como reverter. Se faltar informação essencial, declare a premissa. Se o texto não for sobre redes, responda só com um "title" e um "assume" explicando o que descrever.`;
+let sample,ctl;
+const busy=on=>{$('go').disabled=$('redo').disabled=on;$('stop').hidden=!on};
+async function generate(extra){
+  const desc=$('desc').value.trim();
+  if(!desc){$('status').textContent='Escreva o cenário primeiro.';return}
+  if(!sample){$('status').textContent='Criar novos cenários só funciona dentro do Claude. O exemplo continua disponível.';return}
+  const keep=lines.slice(),before=extra?'\n\nExercício atual:\n'+keep.map(o=>JSON.stringify(o)).join('\n')+'\n\nRefaça o exercício completo com este ajuste: '+extra:'';
+  ctl=new AbortController();busy(true);$('status').textContent='Analisando o cenário… pode levar até um minuto.';
+  let pending='',started=false;
+  const onText=({delta})=>{pending+=delta;const parts=pending.split('\n');pending=parts.pop();
+    for(const p of parts){if(!started&&p.trim().startsWith('{')){reset();started=true;$('status').textContent='Montando…'}if(started)feed(p)}};
+  try{
+    const res=await sample(RULES+'\n\nCenário:\n'+desc+before,{signal:ctl.signal,onText,cache:false});
+    if(started)feed(pending);else if(pending.trim().startsWith('{')){reset();started=true;feed(pending)}
+    $('status').textContent=!started||!count?'A resposta veio em formato inesperado. Tente gerar de novo.':res.truncated?'A resposta foi cortada. Peça um escopo menor.':'Exercício pronto. Comece pela etapa 1.';
+  }catch(e){
+    const why={cancelled:'Geração interrompida.',rate_limited:'Limite de uso atingido. Tente de novo mais tarde.',not_granted:'A página não tem permissão para usar o Claude.',refused:'Não foi possível atender esse pedido. Reformule o cenário.'}[e.code]||'Falha na geração. Tente de novo.';
+    if(e.code==='refused')reset();
+    $('status').textContent=why+(started&&e.code!=='refused'?' O exercício abaixo está incompleto.':'');
+  }finally{busy(false)}
+}
+$('go').onclick=()=>generate('');
+$('redo').onclick=()=>{const a=$('adj').value.trim();if(a)generate(a)};
+$('adj').onkeydown=e=>{if(e.key==='Enter'&&!$('redo').disabled)$('redo').click()};
+$('stop').onclick=()=>ctl?.abort();
+$('restart').onclick=()=>{resetProgress();renderSteps()};
+reset();EXAMPLE.forEach(apply);
+(async()=>{sample=window.claude?await window.claude.use('sample'):null})();
+</script>
+
+</body>
+</html>

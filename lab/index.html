@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
+<title>Lab de rota estática</title>
+<meta name="claude:search" content="Laboratório simulado de rota estática no navegador, com dois roteadores, topologia e terminais. A pessoa digita comandos de Cisco IOS ou MikroTik RouterOS e testa com ping. Parecido com um mini EVE-NG ou Packet Tracer didático.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+/* layout: topologia e objetivos no topo; cada equipamento = comandos à esquerda, terminal à direita */
+:root{--bg:#eef2f4;--panel:#fff;--fg:#15232d;--mute:#566975;--line:#cdd8de;--accent:#0b6e99;--ok:#19804b;--bad:#b3362b;--term:#0e1a22;--termfg:#d5e6ee;--termdim:#7fa0b0;
+--sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1217;--panel:#131e26;--fg:#e3edf2;--mute:#93a8b5;--line:#2a3b46;--accent:#4cb8e3;--ok:#53c98a;--bad:#f07c70;--term:#05090c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1217;--panel:#131e26;--fg:#e3edf2;--mute:#93a8b5;--line:#2a3b46;--accent:#4cb8e3;--ok:#53c98a;--bad:#f07c70;--term:#05090c;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans)}
+main{max-width:1100px;margin:auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+h1{font-size:28px;margin:0;line-height:1.2}h2{font-size:18px;margin:0}h3{font-size:14px;margin:0}
+p{margin:0;max-width:70ch}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:12px}
+code{font-family:var(--mono);font-size:.92em}
+.scroll{overflow-x:auto}
+svg{width:100%;min-width:640px;height:auto;display:block}
+svg text{fill:var(--fg);font:13px var(--mono)}svg .m{fill:var(--mute);font-size:12px}
+svg rect.n{fill:var(--panel);stroke:var(--accent);stroke-width:2}
+svg line{stroke-width:4;stroke:var(--mute)}svg line.up{stroke:var(--ok)}svg line.down{stroke:var(--bad);stroke-dasharray:6 6}
+#pkt{fill:var(--accent)}
+ol.goals{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 16px}
+ol.goals li::before{content:"○ ";color:var(--mute)}ol.goals li.done::before{content:"● ";color:var(--ok)}
+.dev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px}
+@media(max-width:800px){.dev{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+select,button{font:inherit;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 10px}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+pre.cmd{margin:0;font:13px/1.7 var(--mono);background:var(--bg);border-radius:4px;padding:10px;overflow-x:auto}
+.note{color:var(--mute);font-size:13px}
+.term{background:var(--term);color:var(--termfg);border-radius:6px;font:13px/1.5 var(--mono);display:flex;flex-direction:column;height:340px;padding:10px;min-width:0}
+.out{flex:1;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.in{display:flex;gap:8px;border-top:1px solid #29404d;padding-top:8px}
+.in span{color:var(--termdim);white-space:nowrap}
+.in input{flex:1;min-width:0;background:none;border:0;color:var(--termfg);font:inherit}
+.in input:focus-visible{outline:1px solid var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<header class="col">
+<h1>Lab de rota estática</h1>
+<p>Faça o PC1 pingar o PC2. Cada roteador só conhece as redes ligadas nele, então você vai configurar os IPs e ensinar o caminho até a rede do outro lado. Os PCs já estão configurados.</p>
+</header>
+<section>
+<div class="scroll"><svg viewBox="0 0 900 170" role="img" aria-label="PC1, R1, R2 e PC2 em linha">
+<line id="l1" x1="110" y1="70" x2="250" y2="70"/><line id="l2" x1="350" y1="70" x2="550" y2="70"/><line id="l3" x1="650" y1="70" x2="790" y2="70"/>
+<g><rect class="n" x="20" y="45" width="90" height="50" rx="4"/><text x="65" y="75" text-anchor="middle">PC1</text><text class="m" x="65" y="118" text-anchor="middle">192.168.1.10/24</text><text class="m" x="65" y="136" text-anchor="middle">gw 192.168.1.1</text></g>
+<g><rect class="n" x="250" y="45" width="100" height="50" rx="25"/><text x="300" y="75" text-anchor="middle">R1</text></g>
+<g><rect class="n" x="550" y="45" width="100" height="50" rx="25"/><text x="600" y="75" text-anchor="middle">R2</text></g>
+<g><rect class="n" x="790" y="45" width="90" height="50" rx="4"/><text x="835" y="75" text-anchor="middle">PC2</text><text class="m" x="835" y="118" text-anchor="middle">192.168.2.10/24</text><text class="m" x="835" y="136" text-anchor="middle">gw 192.168.2.1</text></g>
+<text class="m" x="180" y="30" text-anchor="middle">192.168.1.0/24</text><text class="m" x="450" y="30" text-anchor="middle">10.0.12.0/30</text><text class="m" x="720" y="30" text-anchor="middle">192.168.2.0/24</text>
+<text class="m" id="p1a" x="245" y="92" text-anchor="end"></text><text class="m" id="p1b" x="355" y="92"></text><text class="m" id="p2a" x="545" y="92" text-anchor="end"></text><text class="m" id="p2b" x="655" y="92"></text>
+<text class="m" x="355" y="115">.1</text><text class="m" x="545" y="115" text-anchor="end">.2</text>
+<text class="m" x="245" y="115" text-anchor="end">.1</text><text class="m" x="655" y="115">.1</text>
+<circle id="pkt" r="8" cx="65" cy="70" visibility="hidden"/>
+</svg></div>
+<h3>Objetivos</h3>
+<ol class="goals" id="goals"></ol>
+</section>
+<section class="dev" id="dR1"></section>
+<section class="dev" id="dR2"></section>
+<section class="dev" id="dPC"></section>
+<section>
+<h2>Por que precisa de duas rotas?</h2>
+<p>O R1 aprende sozinho as redes <code>192.168.1.0/24</code> e <code>10.0.12.0/30</code>, porque estão conectadas nele. Ele não sabe onde fica <code>192.168.2.0/24</code>. A rota estática diz: para chegar lá, entregue ao vizinho <code>10.0.12.2</code>. O R2 precisa da rota inversa, senão o pedido chega ao PC2 mas a resposta não volta.</p>
+<p class="note">Este é um simulador didático. Ele entende só os comandos desta lição e não substitui o equipamento real.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ip2n=s=>{const m=/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s||'');if(!m||m.slice(1).some(o=>+o>255))return null;return((+m[1]<<24)|(+m[2]<<16)|(+m[3]<<8)|+m[4])>>>0};
+const n2ip=n=>[24,16,8,0].map(s=>(n>>>s)&255).join('.');
+const mask=l=>l?(0xffffffff<<(32-l))>>>0:0;
+const m2l=s=>{const n=ip2n(s);if(n===null)return null;for(let l=0;l<=32;l++)if(mask(l)===n)return l;return null};
+const same=(a,b,l)=>((a&mask(l))>>>0)===((b&mask(l))>>>0);
+const CFG={R1:{lan:'192.168.1.1',wan:'10.0.12.1',far:'192.168.2.0',gw:'10.0.12.2'},R2:{lan:'192.168.2.1',wan:'10.0.12.2',far:'192.168.1.0',gw:'10.0.12.1'}};
+const R={};
+function fresh(name,v){return{name,v,mode:0,iface:null,path:'',routes:[],addrs:[],undo:[],redo:[],safe:null,ifs:[0,1].map(()=>({up:v==='ros'}))}}
+const ifName=(r,i)=>r.v==='ios'?'GigabitEthernet0/'+i:'ether'+(i+1);
+const wanUp=()=>R.R1.ifs[1].up&&R.R2.ifs[1].up;
+const lineUp=(r,i)=>i===0?r.ifs[0].up:wanUp();
+function connected(r){return r.addrs.filter(a=>!a.off&&lineUp(r,a.i)).map(a=>({net:(a.ip&mask(a.len))>>>0,len:a.len,i:a.i,src:a.ip,c:true}))}
+const own=(r,ip,i)=>r.addrs.some(a=>!a.off&&a.ip===ip&&(i===undefined||a.i===i));
+function active(r,rt){return!rt.off&&!own(r,rt.gw)&&connected(r).some(c=>same(rt.gw,c.net,c.len))}
+function lookup(r,d){return[...connected(r),...r.routes.filter(x=>active(r,x))].filter(x=>same(d,x.net,x.len)).sort((a,b)=>b.len-a.len||(b.c?1:0)-(a.c?1:0))[0]}
+const HOSTS={PC1:{ip:ip2n('192.168.1.10'),gw:ip2n('192.168.1.1'),r:'R1'},PC2:{ip:ip2n('192.168.2.10'),gw:ip2n('192.168.2.1'),r:'R2'}};
+const X={PC1:65,R1:300,R2:600,PC2:835};
+/* leva um pacote a partir de um roteador até o IP de destino */
+function walk(r,d,trail,hops){
+  for(let ttl=0;ttl<8;ttl++){
+    if(r.addrs.some(a=>!a.off&&a.ip===d&&lineUp(r,a.i)))return{ok:true,trail,hops,end:r.name};
+    const e=lookup(r,d);
+    if(!e)return{ok:false,trail,hops,why:r.name+' não tem rota para '+n2ip(d)};
+    const next=e.c?d:e.gw, out=e.c?e.i:connected(r).find(c=>same(e.gw,c.net,c.len)).i;
+    if(out===0){
+      const h=Object.keys(HOSTS).find(k=>HOSTS[k].r===r.name);
+      if(HOSTS[h].ip===next&&next===d){trail.push(h);return{ok:true,trail,hops,end:h}}
+      return{ok:false,trail,hops,why:r.name+' não encontrou '+n2ip(next)+' na porta '+ifName(r,0)};
+    }
+    const o=R[r.name==='R1'?'R2':'R1'];
+    if(!own(o,next,1))return{ok:false,trail,hops,why:r.name+' não recebeu resposta ARP de '+n2ip(next)};
+    hops.push(next);trail.push(o.name);r=o;
+  }
+  return{ok:false,trail,hops,why:'TTL expirou: há um loop de roteamento'};
+}
+function fromHost(h,d){
+  const H=HOSTS[h];
+  if(d===H.ip)return{ok:true,trail:[h],hops:[],end:h};
+  if(same(d,H.ip,24)&&d!==H.gw&&!own(R[H.r],d,0))return{ok:false,trail:[h],hops:[],why:'host '+n2ip(d)+' não existe na rede local'};
+  const r=R[H.r];
+  if(!own(r,H.gw,0)||!r.ifs[0].up)return{ok:false,trail:[h],hops:[],why:'o gateway '+n2ip(H.gw)+' não responde (porta LAN do '+r.name+')'};
+  return walk(r,d,[h,r.name],[H.gw]);
+}
+function roundTrip(h,d){
+  const go=fromHost(h,d);if(!go.ok)return{...go,stage:'ida'};
+  if(go.end===h)return go;
+  const src=HOSTS[h].ip;
+  const back=HOSTS[go.end]?fromHost(go.end,src):walk(R[go.end],src,[go.end],[]);
+  if(!back.ok)return{ok:false,trail:go.trail.concat(back.trail.slice(1)),hops:go.hops,why:'o pedido chegou, mas a resposta não voltou: '+back.why};
+  return{ok:true,trail:go.trail.concat(back.trail.slice(1)),hops:go.hops,end:go.end};
+}
+function routerPing(r,d){
+  if(r.addrs.some(a=>!a.off&&a.ip===d&&lineUp(r,a.i)))return{ok:true,trail:[r.name],hops:[]};
+  const e=lookup(r,d);if(!e)return{ok:false,trail:[r.name],hops:[],why:'sem rota para '+n2ip(d)};
+  const src=(e.c?e:connected(r).find(c=>same(e.gw,c.net,c.len))).src;
+  const go=walk(r,d,[r.name],[]);if(!go.ok)return go;
+  const back=HOSTS[go.end]?fromHost(go.end,src):walk(R[go.end],src,[go.end],[]);
+  return{ok:back.ok,trail:go.trail.concat(back.trail.slice(1)),hops:go.hops,why:back.ok?'':'a resposta não voltou: '+back.why};
+}
+let timer;
+function animate(trail){
+  const p=$('pkt');cancelAnimationFrame(timer);p.setAttribute('visibility','visible');
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||trail.length<2){p.setAttribute('cx',X[trail.at(-1)]);return}
+  const t0=performance.now(),dur=500;
+  const step=t=>{const k=Math.max(0,(t-t0)/dur),i=Math.floor(k);
+    if(i>=trail.length-1){p.setAttribute('visibility','hidden');return}
+    p.setAttribute('cx',X[trail[i]]+(X[trail[i+1]]-X[trail[i]])*(k-i));timer=requestAnimationFrame(step)};
+  timer=requestAnimationFrame(step);
+}
+/* casa abreviações, como no equipamento: "sh ip int br" */
+function match(tokens,pat){const p=pat.split(' ');return tokens.length>=p.length&&p.every((w,i)=>w.startsWith(tokens[i].toLowerCase()))}
+const BAD="% Comando não reconhecido neste lab. Digite ? para ver a lista.";
+function ios(r,line){
+  const t=line.trim().split(/\s+/),is=(p,n)=>match(t,p)&&(n===undefined||t.length===p.split(' ').length+n);
+  if(line.trim()==='?'||is('help',0))return'enable | configure terminal | interface g0/0 | ip address <ip> <máscara> | no shutdown | shutdown\nip route <rede> <máscara> <próximo-salto> | exit | end | write\nshow ip interface brief | show ip route | show running-config | ping <ip>';
+  if(is('enable',0)){if(!r.mode)r.mode=1;return''}
+  if(is('end',0)){if(r.mode>1)r.mode=1;return''}
+  if(is('exit',0)){r.mode=r.mode===3?2:r.mode===2?1:0;return''}
+  if(r.mode===0&&!is('ping',1))return'% Entre no modo privilegiado primeiro: enable';
+  if(r.mode>=2&&is('do'))return ios({...r,mode:1},t.slice(1).join(' '));
+  if(r.mode===1){
+    if(is('configure terminal',0)){r.mode=2;return'Enter configuration commands, one per line. End with CNTL/Z.'}
+    if(is('show ip interface brief',0))return'Interface              IP-Address      Status                Protocol\n'+r.ifs.map((f,i)=>ifName(r,i).padEnd(23)+(r.addrs.some(a=>a.i===i)?n2ip(r.addrs.find(a=>a.i===i).ip):'unassigned').padEnd(16)+(f.up?(lineUp(r,i)?'up':'up'):'administratively down').padEnd(22)+(f.up&&lineUp(r,i)?'up':'down')).join('\n');
+    if(is('show ip route',0)){const c=connected(r).map(x=>'C    '+n2ip(x.net)+'/'+x.len+' is directly connected, '+ifName(r,x.i));const s=r.routes.filter(x=>active(r,x)).map(x=>'S    '+n2ip(x.net)+'/'+x.len+' [1/0] via '+n2ip(x.gw));return'Codes: C - connected, S - static\n\n'+(c.concat(s).join('\n')||'(tabela vazia)')}
+    if(is('show running-config',0))return'hostname '+r.name+'\n!\n'+r.ifs.map((f,i)=>'interface '+ifName(r,i)+'\n '+(r.addrs.filter(a=>a.i===i).map(a=>'ip address '+n2ip(a.ip)+' '+n2ip(mask(a.len))).join('\n ')||'no ip address')+(f.up?'':'\n shutdown')+'\n!').join('\n')+r.routes.map(x=>'\nip route '+n2ip(x.net)+' '+n2ip(mask(x.len))+' '+n2ip(x.gw)).join('');
+    if(is('write',0)||is('write memory',0))return'Building configuration...\n[OK]';
+  }
+  if(is('ping',1))return{ping:t[1]};
+  if(r.mode>=2){
+    if(is('interface')&&t.length>1){const m=/^(?:g|gi|gig|gigabitethernet)0\/([01])$/i.exec(t.slice(1).join(''));if(!m)return'% Interface inválida. Use g0/0 ou g0/1';r.iface=+m[1];r.mode=3;return''}
+    const no=is('no ip route',3);
+    if(no||is('ip route',3)){const a=t.slice(no?3:2),net=ip2n(a[0]),len=m2l(a[1]),gw=ip2n(a[2]);
+      if(net===null||len===null||gw===null)return'% Formato: ip route 192.168.2.0 255.255.255.0 10.0.12.2';
+      if((net&mask(len))>>>0!==net)return'%Inconsistent address and mask';
+      const i=r.routes.findIndex(x=>x.net===net&&x.len===len&&x.gw===gw);
+      if(no){if(i<0)return'%No matching route to delete';r.routes.splice(i,1)}else if(i<0)r.routes.push({net,len,gw});return''}
+  }
+  if(r.mode===3){const f=r.ifs[r.iface];
+    if(is('ip address',2)){const ip=ip2n(t[2]),len=m2l(t[3]);if(ip===null||!len)return'% Formato: ip address 10.0.12.1 255.255.255.252';
+      const o=r.addrs.find(a=>a.i!==r.iface&&same(a.ip,ip,Math.min(len,a.len)));if(o)return'% '+n2ip(ip)+' overlaps with '+ifName(r,o.i);
+      r.addrs=r.addrs.filter(a=>a.i!==r.iface).concat({ip,len,i:r.iface});return''}
+    if(is('no ip address',0)){r.addrs=r.addrs.filter(a=>a.i!==r.iface);return''}
+    if(is('no shutdown',0)){f.up=true;return'%LINK-3-UPDOWN: Interface '+ifName(r,r.iface)+', changed state to up'}
+    if(is('shutdown',0)){f.up=false;return'%LINK-5-CHANGED: Interface '+ifName(r,r.iface)+', changed state to administratively down'}
+  }
+  return BAD;
+}
+const MENUS=['/ip address','/ip route','/ip','/interface'];
+/* tokens de uma linha: respeita "texto entre aspas" e separa /ip/address sem quebrar a máscara */
+const rosTokens=s=>(s.match(/(?:[^\s"]+|"[^"]*"?)+/g)||[]).flatMap(t=>/[="]/.test(t)?[t]:t.split('/')).filter(Boolean);
+/* parâmetros aceitos pelo comando que está sendo digitado */
+function rosKeys(w){
+  const menu=w.slice(0,2).join(' '),verb=w[2];
+  if(w[0]==='interface')return w[1]==='set'&&w.length>2?['comment']:null;
+  if(verb!=='add'&&!(verb==='set'&&w.length>3))return null;
+  if(menu==='ip address')return['address','interface','comment'];
+  if(menu==='ip route')return['dst-address','gateway','comment'];
+  return null;
+}
+/* troca abreviações pelo nome completo quando só há uma opção: "ip ad ad" vira "ip address add" */
+function rosExpand(tokens,base){
+  const pick=(t,opts)=>{if(opts.includes(t))return t;const h=[...new Set(opts)].filter(o=>o.startsWith(t));return h.length===1?h[0]:null};
+  const at=w=>nextWords(ROS_CMDS,w).filter(o=>!o.startsWith('<'));
+  let ctx=base;
+  if(ctx.length&&tokens.length&&!pick(tokens[0],at(ctx)))ctx=[];
+  const words=ctx.slice();
+  for(const t of tokens){
+    const keys=rosKeys(words),eq=t.indexOf('=');
+    if(t.startsWith('"'))words.push(t);
+    else if(keys)words.push(eq>0?(pick(t.slice(0,eq),keys)||t.slice(0,eq))+t.slice(eq):t);
+    else words.push(pick(t,at(words))||t);
+  }
+  return{words,typed:words.slice(ctx.length)};
+}
+const unq=s=>s.replace(/^"|"$/g,'');
+const PORTS=['ether1','ether2'];
+const BADCMD='bad command name (digite ? para ver a lista)';
+/* aplica address=, interface=, dst-address=, gateway= e comment= em um item novo ou existente */
+function rosFields(menu,item,kv){
+  const o={...item},keys=menu==='address'?['address','interface','comment']:['dst-address','gateway','comment'];
+  const unknown=Object.keys(kv).find(k=>!keys.includes(k));
+  if(unknown)return{err:'unknown parameter '+unknown};
+  const cidr=v=>{const[a,l]=v.split('/'),ip=ip2n(a),len=l===undefined?32:+l;return ip===null||l===''||!(len>=0&&len<=32)?null:{ip,len}};
+  if('address'in kv){const c=cidr(kv.address);if(!c||!c.len)return{err:'invalid value for argument address'};o.ip=c.ip;o.len=c.len}
+  if('interface'in kv){o.i=PORTS.indexOf(kv.interface);if(o.i<0)return{err:'input does not match any value of interface'}}
+  if('dst-address'in kv){const c=cidr(kv['dst-address']);if(!c)return{err:'invalid value for argument dst-address'};o.net=(c.ip&mask(c.len))>>>0;o.len=c.len}
+  if('gateway'in kv){o.gw=ip2n(kv.gateway);if(o.gw===null)return{err:'invalid value for argument gateway'}}
+  if('comment'in kv)o.comment=kv.comment;
+  return{item:o};
+}
+const note=x=>x.comment?';;; '+x.comment+'\n':'';
+/* histórico do RouterOS: cada mudança de configuração pode ser desfeita e refeita */
+const snap=r=>JSON.stringify([r.addrs,r.routes,r.ifs]);
+const restore=(r,x)=>{[r.addrs,r.routes,r.ifs]=JSON.parse(x)};
+function ros(r,line){
+  const before=snap(r),res=rosCmd(r,line);
+  if(res&&res.hist){
+    const undo=res.hist==='undo',from=undo?r.undo:r.redo,to=undo?r.redo:r.undo;
+    if(!from.length)return'nothing to '+res.hist;
+    to.push(before);restore(r,from.pop());return'';
+  }
+  if(snap(r)!==before){r.undo.push(before);r.redo=[]}
+  return res;
+}
+/* Ctrl+X entra ou sai do Safe Mode; Ctrl+D derruba a sessão */
+function safeKey(r,key){
+  if(key==='x'){
+    if(!r.safe){r.safe={state:snap(r),depth:r.undo.length};return'[Safe Mode taken]\n> As próximas mudanças são desfeitas se a sessão cair (Ctrl+D). Ctrl+X confirma.'}
+    r.safe=null;return'[Safe Mode released]\n> Mudanças mantidas.';
+  }
+  r.path='';
+  if(!r.safe)return'Sessão encerrada e reaberta.\n> Sem Safe Mode, a configuração continua como estava.';
+  restore(r,r.safe.state);r.undo.length=Math.min(r.undo.length,r.safe.depth);r.redo=[];r.safe=null;
+  return'Sessão encerrada em Safe Mode.\n> As mudanças feitas em Safe Mode foram desfeitas.';
+}
+function rosCmd(r,line){
+  let s=line.trim();
+  if(s==='?'||s==='help')return'/ip address add address=<ip/máscara> interface=ether1|ether2 [comment="texto"]\n/ip route add dst-address=<rede/máscara> gateway=<ip> [comment="texto"]\nEm /ip address e /ip route, use o número mostrado no print:\n  print | edit <nº> <campo> | set <nº> chave=valor | comment <nº> "texto"\n  disable <nº> | enable <nº> | remove <nº>\n/interface print | disable <nº> | enable <nº> | comment <nº> "texto"\n/ping <ip> | /export | /undo | /redo\nCtrl+X: Safe Mode | Ctrl+D: encerrar a sessão';
+  if(s==='/'||s==='..'){r.path='';return''}
+  const base=s.startsWith('/')||!r.path?[]:r.path.slice(1).split(' ');
+  const w=rosExpand(rosTokens(s),base).words,full=w.join(' ');
+  if(MENUS.includes('/'+full)){r.path='/'+full;return''}
+  if(w[0]==='ping'&&w[1])return{ping:w[1]};
+  if(full==='undo'||full==='redo')return{hist:full};
+  if(full==='export'){
+    const tail=x=>(x.comment?' comment="'+x.comment+'"':'')+(x.off?' disabled=yes':'')+'\n';
+    return r.ifs.map((f,i)=>f.comment||!f.up?'/interface set '+i+tail({comment:f.comment,off:!f.up}):'').join('')
+      +r.addrs.map(a=>'/ip address add address='+n2ip(a.ip)+'/'+a.len+' interface='+PORTS[a.i]+tail(a)).join('')
+      +r.routes.map(x=>'/ip route add dst-address='+n2ip(x.net)+'/'+x.len+' gateway='+n2ip(x.gw)+tail(x)).join('')||'# sem configuração';
+  }
+  const kv={},args=[];
+  const parse=list=>list.forEach(t=>{const m=/^([a-z-]+)=(.*)$/.exec(t);if(m)kv[m[1]]=unq(m[2]);else args.push(t)});
+  if(w[0]==='interface'){
+    const verb=w[1];
+    if(verb==='print')return'Flags: X - disabled, R - running\n#  FLAGS  NAME\n'+r.ifs.map((f,i)=>note(f)+i+'  '+(f.up?(lineUp(r,i)?'R ':'  '):'X ')+'     '+PORTS[i]).join('\n');
+    if(!['set','edit','comment','enable','disable'].includes(verb))return BADCMD;
+    parse(w.slice(2));
+    const id=args.shift(),f=r.ifs[PORTS.includes(id)?PORTS.indexOf(id):/^[01]$/.test(id)?+id:-1];
+    if(!f)return'no such item';
+    if(verb==='edit'){
+      if(args[0]!=='comment')return'informe o campo: interface edit '+id+' comment';
+      return{edit:{base:'/interface set '+id,prop:'comment',value:f.comment||''}};
+    }
+    if(verb==='set'){if(!('comment'in kv))return'informe o que alterar, ex.: comment="LAN"';f.comment=kv.comment}
+    else if(verb==='comment')f.comment=unq(args.join(' '));
+    else f.up=verb==='enable';
+    return'';
+  }
+  const menu=w[0]==='ip'&&(w[1]==='address'||w[1]==='route')?w[1]:null;
+  if(!menu)return BADCMD;
+  const list=menu==='address'?r.addrs:r.routes,verb=w[2];
+  parse(w.slice(3));
+  const dup=(o,skip)=>menu==='address'&&list.some((a,n)=>n!==skip&&a.ip===o.ip&&a.len===o.len&&a.i===o.i);
+  if(verb==='print'){
+    if(menu==='address')return'Flags: X - disabled\n#  FLAGS  ADDRESS            NETWORK         INTERFACE\n'+list.map((a,n)=>note(a)+String(n).padEnd(3)+(a.off?'X':'').padEnd(7)+(n2ip(a.ip)+'/'+a.len).padEnd(19)+n2ip((a.ip&mask(a.len))>>>0).padEnd(16)+PORTS[a.i]).join('\n');
+    const c=connected(r).map(x=>'   DAc   '+(n2ip(x.net)+'/'+x.len).padEnd(19)+ifName(r,x.i));
+    const st=list.map((x,n)=>note(x)+String(n).padEnd(3)+(x.off?'Xs':active(r,x)?'As':'Is').padEnd(6)+(n2ip(x.net)+'/'+x.len).padEnd(19)+n2ip(x.gw));
+    return'Flags: A - active, D - dynamic, c - connect, s - static, I - inactive, X - disabled\n#  FLAGS DST-ADDRESS        GATEWAY\n'+c.concat(st).join('\n');
+  }
+  if(verb==='add'){
+    const need=menu==='address'?['address','interface']:['dst-address','gateway'];
+    const miss=need.find(k=>!(k in kv));if(miss)return'missing value for argument '+miss;
+    const{item,err}=rosFields(menu,{},kv);if(err)return err;
+    if(dup(item))return'failure: already have such address';
+    list.push(item);
+    return menu==='address'&&!kv.address.includes('/')?'# atenção: sem /máscara o RouterOS assume /32':'';
+  }
+  if(!['set','edit','comment','enable','disable','remove'].includes(verb))return BADCMD;
+  const id=args.shift(),n=/^\d+$/.test(id||'')?+id:-1;
+  if(!list[n])return'no such item';
+  if(verb==='edit'){
+    const x=list[n],cur=menu==='address'
+      ?{address:n2ip(x.ip)+'/'+x.len,interface:PORTS[x.i],comment:x.comment||''}
+      :{'dst-address':n2ip(x.net)+'/'+x.len,gateway:n2ip(x.gw),comment:x.comment||''};
+    const prop=args[0];
+    if(!(prop in cur))return'informe o campo: ip '+menu+' edit '+n+' '+Object.keys(cur).join(' | ');
+    return{edit:{base:'/ip '+menu+' set '+n,prop,value:cur[prop]}};
+  }
+  if(verb==='remove')list.splice(n,1);
+  else if(verb==='enable'||verb==='disable')list[n].off=verb==='disable';
+  else if(verb==='comment')list[n].comment=unq(args.join(' '));
+  else{
+    if(!Object.keys(kv).length)return'informe o que alterar, ex.: set 0 comment="LAN"';
+    const{item,err}=rosFields(menu,list[n],kv);if(err)return err;
+    if(dup(item,n))return'failure: already have such address';
+    list[n]=item;
+  }
+  return'';
+}
+function pingText(res,ip,v){
+  const head=v==='pc'?'Disparando contra '+ip+':':v==='ios'?'Sending 5, 100-byte ICMP Echos to '+ip+':':'SEQ HOST            STATUS';
+  if(v==='ios')return head+'\n'+(res.ok?'!!!!!\nSuccess rate is 100 percent (5/5)':'.....\nSuccess rate is 0 percent (0/5)\n> Dica: '+res.why);
+  if(v==='ros')return head+'\n'+[0,1,2].map(i=>'  '+i+' '+ip.padEnd(16)+(res.ok?'reply':'timeout')).join('\n')+'\nsent=3 received='+(res.ok?3:0)+(res.ok?'':'\n> Dica: '+res.why);
+  return head+'\n'+(res.ok?('Resposta de '+ip+': tempo<1ms\n').repeat(4)+'Pacotes: enviados=4, recebidos=4':'Esgotado o tempo limite.\n> Dica: '+res.why);
+}
+let pcOk=false;
+function refresh(){
+  for(const n of['R1','R2']){const r=R[n],k=n==='R1'?1:2;
+    r.ifs.forEach((f,i)=>{const side=(n==='R1')===(i===0)?'a':'b';$('p'+k+side).textContent=r.v==='ios'?'g0/'+i:'ether'+(i+1)});
+    if(inputs[n]&&!inputs[n].editing)inputs[n].prompt.textContent=prompt(r)}
+  const cls=(id,up)=>$(id).setAttribute('class',up?'up':'down');
+  const has=(r,i)=>r.addrs.some(a=>!a.off&&a.i===i);
+  cls('l1',R.R1.ifs[0].up&&has(R.R1,0));cls('l3',R.R2.ifs[0].up&&has(R.R2,0));cls('l2',wanUp()&&has(R.R1,1)&&has(R.R2,1));
+  const G=[];
+  for(const n of['R1','R2']){const r=R[n],c=CFG[n];
+    G.push([n+': IPs nas duas portas, ativas',[[c.lan,24,0],[c.wan,30,1]].every(([ip,len,i])=>r.addrs.some(a=>!a.off&&a.ip===ip2n(ip)&&a.len===len&&a.i===i))&&r.ifs[0].up&&r.ifs[1].up]);
+    G.push([n+': rota para '+c.far+'/24',r.routes.some(x=>x.net===ip2n(c.far)&&x.len===24&&active(r,x))]);}
+  if(pcOk&&!roundTrip('PC1',HOSTS.PC2.ip).ok)pcOk=false;
+  G.push(['PC1 pinga o PC2',pcOk]);
+  $('goals').innerHTML=G.map(g=>'<li class="'+(g[1]?'done':'')+'">'+g[0]+(g[1]?' (feito)':'')+'</li>').join('');
+}
+const prompt=r=>r.v==='ios'?r.name+['>','#','(config)#','(config-if)#'][r.mode]:'[admin@'+r.name+'] '+(r.safe?'<SAFE> ':'')+(r.path?r.path+'> ':'>');
+const inputs={};
+/* Tab: completa a palavra atual; se houver mais de uma opção, lista */
+const SHOW=['show ip interface brief','show ip route','show running-config'];
+function iosCmds(mode){
+  if(mode===0)return['enable','ping <ip>','exit','help'];
+  if(mode===1)return[...SHOW,'configure terminal','ping <ip>','write memory','enable','exit','end','help'];
+  const c=['interface g0/0','interface g0/1','ip route <rede> <máscara> <próximo-salto>','no ip route <rede> <máscara> <próximo-salto>',...SHOW.map(x=>'do '+x),'do ping <ip>','ping <ip>','exit','end','help'];
+  return mode===3?c.concat('ip address <ip> <máscara>','no ip address','no shutdown','shutdown'):c;
+}
+const ROS_CMDS=['ip address edit <nº> address','ip address edit <nº> interface','ip address edit <nº> comment','ip route edit <nº> dst-address','ip route edit <nº> gateway','ip route edit <nº> comment','interface edit <nº> comment','undo','redo','ip address set <nº>','ip address comment <nº> <texto>','ip address enable <nº>','ip address disable <nº>','ip route set <nº>','ip route comment <nº> <texto>','ip route enable <nº>','ip route disable <nº>','interface set <nº>','interface comment <nº> <texto>','interface enable <nº>','interface disable <nº>','ip address add','ip address print','ip address remove <nº>','ip route add','ip route print','ip route remove <nº>','interface print','interface enable ether1','interface enable ether2','interface disable ether1','interface disable ether2','ping <ip>','export','help'];
+const PC_CMDS=['ping <ip>','tracert <ip>','ipconfig'];
+function nextWords(cmds,done){
+  return cmds.map(c=>c.split(' ')).filter(w=>w.length>done.length&&done.every((t,i)=>w[i].startsWith('<')||w[i].startsWith(t.toLowerCase()))).map(w=>w[done.length]);
+}
+function options(name,done,cur){
+  if(name==='PC1')return{opts:nextWords(PC_CMDS,done),cur,pre:''};
+  const r=R[name];
+  if(r.v==='ios')return{opts:nextWords(iosCmds(r.mode),done),cur,pre:''};
+  const line=done.join(' '),root=(line||cur).startsWith('/');
+  let pre='';
+  if(!line&&root){pre='/';cur=cur.slice(1)}
+  const base=root||!r.path?[]:r.path.slice(1).split(' ');
+  const{words,typed}=rosExpand(rosTokens(line),base);
+  const head=typed.length?(root?'/':'')+typed.join(' ')+' ':'';
+  const keys=rosKeys(words);
+  if(keys){
+    if(/^int[a-z]*=/.test(cur)&&keys.includes('interface'))return{opts:PORTS,cur:cur.slice(cur.indexOf('=')+1),pre:'interface=',head};
+    return{opts:keys.map(k=>k+'=').filter(k=>!words.some(w=>w.startsWith(k))),cur,pre,head};
+  }
+  const opts=nextWords(ROS_CMDS,words);
+  if(!words.length)opts.push('ping');
+  return{opts,cur,pre,head};
+}
+function complete(name,value){
+  if(value.split('"').length%2===0)return{value};
+  if(name!=='PC1'&&R[name].v==='ros'&&!value.includes('='))value=value.replace(/(.)\/+/g,'$1 ');
+  const parts=value.replace(/^\s+/,'').split(/\s+/),last=parts.pop();
+  const{opts,cur,pre,head}=options(name,parts,last);
+  const all=[...new Set(opts)],hit=all.filter(o=>!o.startsWith('<')&&o.startsWith(cur.toLowerCase()));
+  const keep=head??value.slice(0,value.length-last.length);
+  if(hit.length===1)return{value:keep+pre+hit[0]+(hit[0].endsWith('=')?'':' ')};
+  if(hit.length){let c=hit[0];for(const h of hit)while(!h.startsWith(c))c=c.slice(0,-1);
+    return c.length>cur.length?{value:keep+pre+c}:{value:keep+last,list:hit}}
+  return{value:keep+last,list:cur?[]:all};
+}
+function guide(n){const c=CFG[n],v=R[n].v;
+  return v==='ios'?`enable
+configure terminal
+interface g0/0
+ ip address ${c.lan} 255.255.255.0
+ no shutdown
+interface g0/1
+ ip address ${c.wan} 255.255.255.252
+ no shutdown
+exit
+ip route ${c.far} 255.255.255.0 ${c.gw}
+end
+show ip route`:`/ip address add address=${c.lan}/24 interface=ether1
+/ip address add address=${c.wan}/30 interface=ether2
+/ip route add dst-address=${c.far}/24 gateway=${c.gw}
+/ip route print`}
+const extra=v=>v==='ios'?'Para conferir: show ip interface brief, show running-config, ping. Abreviações como conf t e no shut funcionam.':'Para conferir: /ip address print, /interface print, /export, /ping. Para editar, use o número do print: set, comment, disable, enable e remove. Abreviações como ip ad ad e int=ether1 funcionam. Ctrl+X liga o Safe Mode (Ctrl+D simula a queda da sessão); undo e redo desfazem e refazem. Para editar um campo: /ip address edit 0 address, depois Ctrl+O para salvar.';
+function terminal(name,box,run,banner){
+  box.innerHTML='<div class="term"><div class="out" aria-live="polite"></div><label class="in"><span></span><input id="in'+name+'" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Comando no '+name+'"></label></div>';
+  const out=box.querySelector('.out'),inp=box.querySelector('input'),pr=box.querySelector('.in span');
+  const hist=[];let h=0,editing=null;
+  const say=t=>{out.textContent+=t+'\n';out.scrollTop=out.scrollHeight};
+  const closeEditor=msg=>{editing=null;inputs[name].editing=false;inp.value='';say(msg);refresh()};
+  const saveEditor=()=>{
+    const res=ros(R[name],editing.base+' '+editing.prop+'="'+inp.value.replace(/"/g,'').trim()+'"');
+    if(res&&!res.startsWith('#'))say(res+'\n> Corrija o valor ou cancele com Ctrl+C.');
+    else closeEditor('['+editing.prop+' salvo]'+(res?'\n'+res:''));
+  };out.textContent=banner+'\n';
+  const exec=line=>{out.textContent+=pr.textContent+' '+line+'\n';if(line.trim()){hist.push(line);h=hist.length;const res=run(line);if(res&&res.edit){editing=res.edit;inputs[name].editing=true;pr.textContent=editing.prop+':';inp.value=editing.value;
+    out.textContent+='[editando '+editing.prop+'] altere o valor abaixo. Ctrl+O ou Enter salva, Ctrl+C cancela.\n'}else if(res)out.textContent+=res+'\n'}refresh();out.scrollTop=out.scrollHeight};
+  inp.addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase(),r=R[name];
+    if(editing){
+      if(e.key==='Enter'||(e.ctrlKey&&k==='o')){e.preventDefault();saveEditor()}
+      else if(e.key==='Escape'||(e.ctrlKey&&k==='c'&&inp.selectionStart===inp.selectionEnd)){e.preventDefault();closeEditor('[edição cancelada]')}
+      return}
+    if(e.ctrlKey&&!e.altKey&&!e.metaKey&&(k==='x'||k==='d')&&r&&r.v==='ros'&&inp.selectionStart===inp.selectionEnd){
+      e.preventDefault();inp.value='';out.textContent+=pr.textContent+' <Ctrl+'+k.toUpperCase()+'>\n'+safeKey(r,k)+'\n';refresh();out.scrollTop=out.scrollHeight;return}
+    if(e.key==='Enter'){const v=inp.value;inp.value='';exec(v)}
+    else if(e.key==='Tab'&&!e.shiftKey&&inp.value.trim()){e.preventDefault();
+      const c=complete(name,inp.value);inp.value=c.value;
+      if(c.list&&c.list.length){out.textContent+=pr.textContent+' '+c.value+'\n'+c.list.join('   ')+'\n';out.scrollTop=out.scrollHeight}}
+    else if(e.key==='ArrowUp'&&h>0){e.preventDefault();inp.value=hist[--h]}
+    else if(e.key==='ArrowDown'&&h<hist.length){e.preventDefault();inp.value=hist[++h]||''}});
+  inp.addEventListener('paste',e=>{const t=e.clipboardData.getData('text');if(editing||!t.includes('\n'))return;e.preventDefault();t.split(/\r?\n/).filter(x=>x.trim()).forEach(exec)});
+  inputs[name]={prompt:pr};
+}
+function doPing(res,ip,v){animate(res.trail);return pingText(res,ip,v)}
+function buildRouter(n,v){
+  R[n]=fresh(n,v);pcOk=false;
+  const el=$('d'+n);
+  el.innerHTML=`<div class="col"><div class="head"><h2>${n}</h2><label>Sistema <select id="v${n}"><option value="ios">Cisco IOS</option><option value="ros">MikroTik RouterOS</option></select></label></div><h3>Comandos para configurar</h3><pre class="cmd">${guide(n)}</pre><p class="note">${extra(v)}</p><div><button id="z${n}">Zerar ${n}</button></div></div><div class="col" id="t${n}"></div>`;
+  $('v'+n).value=v;
+  $('v'+n).onchange=e=>buildRouter(n,e.target.value);
+  $('z'+n).onclick=()=>buildRouter(n,v);
+  terminal(n,$('t'+n),line=>{const r=R[n],res=(r.v==='ios'?ios:ros)(r,line);
+    if(res&&res.ping!==undefined){const d=ip2n(res.ping);return d===null?'IP inválido':doPing(routerPing(r,d),res.ping,r.v)}return res},
+    'Digite os comandos aqui e tecle Enter. Tab completa o comando e ? mostra a ajuda.');
+  refresh();
+}
+R.R1=fresh('R1','ios');R.R2=fresh('R2','ros');
+buildRouter('R1','ios');buildRouter('R2','ros');
+$('dPC').innerHTML='<div class="col"><h2>PC1: teste final</h2><h3>Comandos disponíveis</h3><pre class="cmd">ping 192.168.1.1\nping 192.168.2.10\ntracert 192.168.2.10\nipconfig</pre><p class="note">Se falhar, a dica mostra onde o pacote parou.</p></div><div class="col" id="tPC"></div>';
+terminal('PC1',$('tPC'),line=>{const[c,a]=line.trim().toLowerCase().split(/\s+/);
+  if(c==='ipconfig')return'IPv4: 192.168.1.10\nMáscara: 255.255.255.0\nGateway: 192.168.1.1';
+  if(c!=='ping'&&c!=='tracert')return'Comandos: ping <ip>, tracert <ip>, ipconfig';
+  const d=ip2n(a);if(d===null)return'IP inválido';
+  const res=roundTrip('PC1',d);
+  if(c==='ping'){if(res.ok&&d===HOSTS.PC2.ip)pcOk=true;return doPing(res,a,'pc')}
+  animate(res.trail);
+  const hops=res.hops.map((x,i)=>'  '+(i+1)+'  '+n2ip(x));
+  return hops.concat(res.ok?'  '+(hops.length+1)+'  '+a:'  *  *  *\n> Dica: '+res.why).join('\n');
+},'PC1 pronto. Tab completa o comando.');
+inputs.PC1.prompt.textContent='C:\\>';refresh();
+</script>
+
+</body>
+</html>
