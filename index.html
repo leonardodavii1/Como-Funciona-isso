@@ -25,14 +25,18 @@ ul{padding-left:18px;line-height:1.7}
 #pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,52px);gap:6px;touch-action:none}
 #pad button{height:48px;padding:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #pad [data-k=f]{grid-column:2}#pad [data-k=l]{grid-column:1;grid-row:2}#pad [data-k=b]{grid-column:2;grid-row:2}#pad [data-k=r]{grid-column:3;grid-row:2}
+#wrap.full,#wrap:fullscreen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));box-sizing:border-box}
+#wrap.full #v,#wrap:fullscreen #v{flex:1;height:auto;min-height:0}
+#v canvas{position:absolute;inset:0}
 </style>
 </head>
 <body>
 <main>
 <h1>Projeto Leonardo em 3D</h1>
 <p>Lote de 8 × 20 m, construído pelas cotas da planta. Arraste para girar e use a roda do mouse ou dois dedos para aproximar.</p>
-<div class="bar"><button id="iso">Visão geral</button><button id="top">De cima</button><button id="in">Casa de perto</button><button id="dim" aria-pressed="true">Medidas</button><button id="tall" aria-pressed="false">Paredes inteiras</button><button id="car" aria-pressed="false">Carro</button><button id="walk" aria-pressed="false">Andar pela casa</button></div>
+<div id="wrap"><div class="bar"><button id="iso">Visão geral</button><button id="top">De cima</button><button id="in">Casa de perto</button><button id="dim" aria-pressed="true">Medidas</button><button id="tall" aria-pressed="false">Paredes inteiras</button><button id="car" aria-pressed="false">Carro</button><button id="walk" aria-pressed="false">Andar pela casa</button><button id="full" aria-pressed="false">Tela cheia</button></div>
 <div id="v"><div id="hud" hidden><span id="room"></span><div id="pad"><button data-k="f" aria-label="Andar para frente">▲</button><button data-k="l" aria-label="Virar à esquerda">◀</button><button data-k="b" aria-label="Andar para trás">▼</button><button data-k="r" aria-label="Virar à direita">▶</button></div></div></div>
+</div>
 <p id="help" hidden style="margin-top:10px">Para andar: setas ou W A S D no teclado, ou os botões na tela. Arraste para olhar em volta.</p>
 <p style="margin-top:10px">A planta não informa o pé-direito (usei 2,80 m), a espessura das paredes (12 cm, deduzida das cotas) nem a altura dos muros. Móveis e carro são ilustrativos.</p>
 </main>
@@ -134,6 +138,13 @@ addEventListener('keyup',e=>keys.delete(map[e.code]));addEventListener('blur',()
 for(const btn of document.querySelectorAll('#pad button')){btn.addEventListener('pointerdown',e=>{e.stopPropagation();btn.setPointerCapture(e.pointerId);press(btn.dataset.k)});
 for(const n of['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(n,()=>keys.delete(btn.dataset.k))}
 $('pad').addEventListener('pointermove',e=>e.stopPropagation());
+const wrap=$('wrap');
+function setFull(v){wrap.classList.toggle('full',v);$('full').textContent=v?'Sair da tela cheia':'Tela cheia';$('full').setAttribute('aria-pressed',v);draw()}
+$('full').onclick=e=>{e.target.blur();const v=!wrap.classList.contains('full');setFull(v);
+if(v){if(wrap.requestFullscreen)wrap.requestFullscreen().catch(()=>{})}else if(document.fullscreenElement)document.exitFullscreen()};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)setFull(false);else draw()});
+addEventListener('keydown',e=>{if(e.code==='Escape'&&wrap.classList.contains('full')&&!document.fullscreenElement)setFull(false)});
+new ResizeObserver(()=>draw()).observe(box);
 addEventListener('resize',draw);build();
 </script>
 </body>
