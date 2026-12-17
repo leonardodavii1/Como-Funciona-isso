@@ -22,12 +22,14 @@ canvas{display:block}
 .t{position:absolute;transform:translate(-50%,-50%);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:12px;white-space:nowrap;pointer-events:none;font-size:11px}
 ul{padding-left:18px;line-height:1.7}
 #room{position:absolute;left:10px;top:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 10px}
-#pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,52px);gap:6px;touch-action:none}
-#pad button{height:48px;padding:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#pad [data-k=f]{grid-column:2}#pad [data-k=l]{grid-column:1;grid-row:2}#pad [data-k=b]{grid-column:2;grid-row:2}#pad [data-k=r]{grid-column:3;grid-row:2}
+#hud{position:absolute;inset:0;z-index:2;pointer-events:none}#hud>*{pointer-events:auto}
+#room{pointer-events:none!important}
+#joy{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:14px;width:128px;height:128px;border-radius:50%;background:color-mix(in srgb,var(--card) 70%,transparent);border:2px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--ac);opacity:.85;pointer-events:none}
 #wrap.full,#wrap:fullscreen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));box-sizing:border-box}
 #wrap.full #v,#wrap:fullscreen #v{flex:1;height:auto;min-height:0}
 #v canvas{position:absolute;inset:0}
+#wrap.full .bar{flex-wrap:nowrap;overflow-x:auto;flex:none;scrollbar-width:thin}#wrap.full .bar button{flex:none;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -35,9 +37,9 @@ ul{padding-left:18px;line-height:1.7}
 <h1>Projeto Leonardo em 3D</h1>
 <p>Lote de 8 × 20 m, construído pelas cotas da planta e mobiliado. Arraste para girar e use a roda do mouse ou dois dedos para aproximar.</p>
 <div id="wrap"><div class="bar"><button id="iso">Visão geral</button><button id="top">De cima</button><button id="in">Casa de perto</button><button id="dim" aria-pressed="true">Medidas</button><button id="tall" aria-pressed="false">Paredes inteiras</button><button id="groof" aria-pressed="true">Telhado da garagem</button><button id="roof" aria-pressed="false">Laje da casa</button><button id="mob" aria-pressed="true">Móveis</button><button id="car" aria-pressed="true">Carro</button><button id="walk" aria-pressed="false">Andar pela casa</button><button id="full" aria-pressed="false">Tela cheia</button></div>
-<div id="v"><div id="hud" hidden><span id="room"></span><div id="pad"><button data-k="f" aria-label="Andar para frente">▲</button><button data-k="l" aria-label="Virar à esquerda">◀</button><button data-k="b" aria-label="Andar para trás">▼</button><button data-k="r" aria-label="Virar à direita">▶</button></div></div></div>
+<div id="v"><div id="hud" hidden><span id="room"></span><div id="joy" aria-label="Controle para andar"><div id="knob"></div></div></div></div>
 </div>
-<p id="help" hidden style="margin-top:10px">Para andar: setas ou W A S D no teclado, ou os botões na tela. Arraste para olhar em volta.</p>
+<p id="help" hidden style="margin-top:10px">No celular: use o círculo para andar e arraste o dedo no resto da tela para olhar em volta. No computador: setas ou W A S D e arraste com o mouse.</p>
 <p style="margin-top:10px">A planta não informa o pé-direito (usei 2,80 m), a espessura das paredes (12 cm, deduzida das cotas) nem a altura dos muros. Móveis, carro e plantas são ilustrativos e não constam na planta.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -202,19 +204,25 @@ const sw=(id,f)=>$(id).onclick=e=>{e.target.setAttribute('aria-pressed',f());bui
 sw('tall',()=>tall=!tall);sw('car',()=>car=!car);sw('mob',()=>mob=!mob);sw('roof',()=>roofOn=!roofOn);sw('groof',()=>gRoof=!gRoof);sw('dim',()=>dim=!dim);
 const keys=new Set(),map={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',ArrowRight:'r',KeyA:'sl',KeyD:'sr'};
 const free=(x,y)=>x>.3&&x<7.7&&y>-4.77&&y<14.63&&!solid.some(([a,b,c,d])=>Math.hypot(x-Math.max(a,Math.min(x,b)),y-Math.max(c,Math.min(y,d)))<.18);
+let jx=0,jy=0;
 function step(dt){yaw+=(keys.has('l')-keys.has('r'))*1.9*dt;
-const f=keys.has('f')-keys.has('b'),s=keys.has('sr')-keys.has('sl');
+const f=keys.has('f')-keys.has('b')-jy,s=keys.has('sr')-keys.has('sl')+jx;
 const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*1.6*dt,dy=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*1.6*dt;
 if(free(px+dx,py))px+=dx;if(free(px,py+dy))py+=dy}
-let last=0;function loop(t){if(!walk||!keys.size){last=0;return}if(last){step(Math.min(.05,(t-last)/1000));draw()}last=t;requestAnimationFrame(loop)}
-function press(k){const idle=!keys.size;keys.add(k);if(idle)requestAnimationFrame(loop)}
-function setWalk(v){walk=v;keys.clear();pt.clear();$('walk').setAttribute('aria-pressed',v);$('hud').hidden=$('help').hidden=!v;build()}
-$('walk').onclick=e=>{e.target.blur();if(!walk){px=6.4;py=9.2;yaw=0;pitch=-.08}setWalk(!walk)};
+let last=0;const moving=()=>keys.size||jx||jy;
+function loop(t){if(!walk||!moving()){last=0;return}if(last){step(Math.min(.05,(t-last)/1000));draw()}last=t;requestAnimationFrame(loop)}
+function press(k){const idle=!moving();keys.add(k);if(idle)requestAnimationFrame(loop)}
+function setWalk(v){walk=v;keys.clear();jx=jy=0;pt.clear();$('walk').setAttribute('aria-pressed',v);$('hud').hidden=$('help').hidden=!v;build()}
+$('walk').onclick=e=>{e.target.blur();if(!walk){px=6.4;py=9.2;yaw=0;pitch=-.08;if(innerWidth<700&&!$('wrap').classList.contains('full'))setFull(true)}setWalk(!walk)};
 addEventListener('keydown',e=>{const k=map[e.code];if(walk&&k){e.preventDefault();press(k)}});
 addEventListener('keyup',e=>keys.delete(map[e.code]));addEventListener('blur',()=>keys.clear());
-for(const btn of document.querySelectorAll('#pad button')){btn.addEventListener('pointerdown',e=>{e.stopPropagation();btn.setPointerCapture(e.pointerId);press(btn.dataset.k)});
-for(const n of['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(n,()=>keys.delete(btn.dataset.k))}
-$('pad').addEventListener('pointermove',e=>e.stopPropagation());
+{const joy=$('joy'),knob=$('knob');let jid=null;
+const setJ=e=>{const r=joy.getBoundingClientRect(),R_=r.width/2;let dx=e.clientX-(r.left+R_),dy=e.clientY-(r.top+R_);const d=Math.hypot(dx,dy);if(d>R_){dx*=R_/d;dy*=R_/d}
+knob.style.transform='translate('+dx+'px,'+dy+'px)';const idle=!moving();jx=Math.abs(dx/R_)<.12?0:dx/R_;jy=Math.abs(dy/R_)<.12?0:dy/R_;if(idle&&(jx||jy))requestAnimationFrame(loop)};
+const endJ=e=>{if(e.pointerId!==jid)return;jid=null;jx=jy=0;knob.style.transform=''};
+joy.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();jid=e.pointerId;joy.setPointerCapture(e.pointerId);setJ(e)});
+joy.addEventListener('pointermove',e=>{e.stopPropagation();if(e.pointerId===jid)setJ(e)});
+for(const n of['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(n,endJ)}
 const wrap=$('wrap');
 function setFull(v){wrap.classList.toggle('full',v);$('full').textContent=v?'Sair da tela cheia':'Tela cheia';$('full').setAttribute('aria-pressed',v);draw()}
 $('full').onclick=e=>{e.target.blur();const v=!wrap.classList.contains('full');setFull(v);
