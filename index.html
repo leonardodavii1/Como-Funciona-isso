@@ -2,16 +2,139 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
-<title>Escola de redes</title>
-<style>:root{color-scheme:light dark}body{font:17px/1.6 system-ui,sans-serif;max-width:600px;margin:auto;padding:32px 16px}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Projeto Leonardo em 3D</title>
+<meta name="claude:search" content="Maquete 3D interativa da planta baixa nas medidas do projeto: lote de 8 por 20 metros, dois quartos, banheiro, hall, cozinha, sala, área de serviço, garagem e área permeável. Mostra cotas, vista de cima e paredes inteiras.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#eef1f3;--fg:#17222b;--mut:#56656f;--card:#fff;--line:#cdd5da;--ac:#0b6e8f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181d;--fg:#e8eef2;--mut:#9aabb5;--card:#1b242b;--line:#33424c;--ac:#57bddc;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12181d;--fg:#e8eef2;--mut:#9aabb5;--card:#1b242b;--line:#33424c;--ac:#57bddc;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:22px;margin:0 0 4px}p{color:var(--mut);margin:0 0 12px;line-height:1.5}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:var(--bg)}
+#v{position:relative;height:min(70vh,620px);min-height:380px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card);touch-action:none}
+canvas{display:block}
+.t{position:absolute;transform:translate(-50%,-50%);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:12px;white-space:nowrap;pointer-events:none;font-size:11px}
+ul{padding-left:18px;line-height:1.7}
+#room{position:absolute;left:10px;top:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+#pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,52px);gap:6px;touch-action:none}
+#pad button{height:48px;padding:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad [data-k=f]{grid-column:2}#pad [data-k=l]{grid-column:1;grid-row:2}#pad [data-k=b]{grid-column:2;grid-row:2}#pad [data-k=r]{grid-column:3;grid-row:2}
+</style>
 </head>
 <body>
-<h1>Escola de redes</h1>
-<ul>
-<li><a href="lab/">Lab de rota estática</a></li>
-<li><a href="planejador/">Planejador de topologia</a> (no GitHub, só o exercício de exemplo)</li>
-</ul>
+<main>
+<h1>Projeto Leonardo em 3D</h1>
+<p>Lote de 8 × 20 m, construído pelas cotas da planta. Arraste para girar e use a roda do mouse ou dois dedos para aproximar.</p>
+<div class="bar"><button id="iso">Visão geral</button><button id="top">De cima</button><button id="in">Casa de perto</button><button id="dim" aria-pressed="true">Medidas</button><button id="tall" aria-pressed="false">Paredes inteiras</button><button id="car" aria-pressed="false">Carro</button><button id="walk" aria-pressed="false">Andar pela casa</button></div>
+<div id="v"><div id="hud" hidden><span id="room"></span><div id="pad"><button data-k="f" aria-label="Andar para frente">▲</button><button data-k="l" aria-label="Virar à esquerda">◀</button><button data-k="b" aria-label="Andar para trás">▼</button><button data-k="r" aria-label="Virar à direita">▶</button></div></div></div>
+<p id="help" hidden style="margin-top:10px">Para andar: setas ou W A S D no teclado, ou os botões na tela. Arraste para olhar em volta.</p>
+<p style="margin-top:10px">A planta não informa o pé-direito (usei 2,80 m), a espessura das paredes (12 cm, deduzida das cotas) nem a altura dos muros. Móveis e carro são ilustrativos.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const box=document.getElementById('v');
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));box.appendChild(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(40,1,.1,200);
+S.add(new THREE.HemisphereLight(0xffffff,0x777066,.85));const L=new THREE.DirectionalLight(0xffffff,.45);L.position.set(-6,12,8);S.add(L);
+// tudo em metros. x: da divisa esquerda; y: do fundo interno do Quarto 02 em direção à rua
+const X=x=>x-4,Z=y=>y-4.93;
+let walk=false,solid=[],yaw=0,pitch=-.08,px=6.4,py=9.2,G,tall=false,car=false,dim=true,tags=[];
+function mesh(geo,c,x,y,z,o){const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:c,transparent:!!o,opacity:o||1}));m.position.set(x,y,z);G.add(m);return m}
+function b(x0,x1,y0,y1,h0,h1,c,o,pass){if(h1<=h0)return;if(!pass&&h0<=.9&&h1>=.4&&Math.min(x1-x0,y1-y0)>.05)solid.push([x0,x1,y0,y1]);const g=new THREE.BoxGeometry(x1-x0,h1-h0,y1-y0),m=mesh(g,c,X((x0+x1)/2),(h0+h1)/2,Z((y0+y1)/2),o);m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0x333333,transparent:true,opacity:.28})))}
+function cy(x,y,r,h0,h1,c){mesh(new THREE.CylinderGeometry(r,r,h1-h0,24),c,X(x),(h0+h1)/2,Z(y))}
+function wall(x0,x1,y0,y1,open=[]){const H=tall||walk?2.8:1.4,hz=x1-x0>y1-y0;let a=hz?x0:y0;
+const seg=(p,q,h0,h1,c,o,n)=>hz?b(p,q,y0,y1,h0,h1,c,o,n):b(x0,x1,p,q,h0,h1,c,o,n);
+for(const[s,e,sill,top,glass]of open){seg(a,s,0,H,0xf4f1ea);seg(s,e,0,Math.min(sill,H),0xf4f1ea);seg(s,e,top,H,0xf4f1ea);if(glass)seg(s,e,sill,Math.min(top,H),0x7cc4dd,.45,sill===0);a=e}
+seg(a,hz?x1:y1,0,H,0xf4f1ea)}
+function label(s,x,y,h=.1){const d=document.createElement('div');d.className='t';d.textContent=s;box.appendChild(d);tags.push({d,p:new THREE.Vector3(X(x),h,Z(y))})}
+function cota(x0,y0,x1,y1,s){if(!dim||walk)return;const c=0xc02fb0,h=.06,t=.025;
+if(y0===y1){b(x0,x1,y0-t/2,y0+t/2,h,h+.01,c);for(const x of[x0,x1])b(x-t/2,x+t/2,y0-.12,y0+.12,h,h+.01,c)}else{b(x0-t/2,x0+t/2,y0,y1,h,h+.01,c);for(const y of[y0,y1])b(x0-.12,x0+.12,y-t/2,y+t/2,h,h+.01,c)}
+label(s,(x0+x1)/2,(y0+y1)/2,h)}
+function build(){if(G){S.remove(G);G.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()})}tags.forEach(t=>t.d.remove());tags=[];G=new THREE.Group();S.add(G);solid=[];
+const D=0x8a6a4a,K=0x33373b,m=0xc9c4ba,Hd=tall||walk?2.1:1.4,H=tall||walk?2.8:1.4,WH=0xffffff;
+// terreno, gramado, calçada
+b(0,8,-5.07,14.93,-.2,-.05,0xbcb8b0);b(.12,7.88,-4.95,-1.5,-.05,0,0x7fae62);b(.12,4.13,-1.5,-.91,-.05,0,0x7fae62);b(0,8,14.93,15.9,-.2,-.05,0x9a9a98);
+// muros
+b(0,.12,-5.07,14.93,0,1.2,m);b(7.88,8,-5.07,-.71,0,1.2,m);b(7.88,8,10.78,14.93,0,1.2,m);b(.12,7.88,-5.07,-4.95,0,1.2,m);
+for(const[a,c]of[[.12,1.55],[4.55,5.3],[6.2,7.88]])b(a,c,14.81,14.93,0,1.2,m);
+b(1.55,4.55,14.83,14.89,0,tall||walk?2.1:1.2,0x555b61);b(5.3,6.2,14.85,14.9,0,tall||walk?2.1:1.2,D);
+// pisos
+b(1.65,5.01,0,8.69,-.05,.01,0xd9d3c7);b(5.01,7.88,2.54,10.78,-.05,.012,0xe3ddd0);b(5.13,7.88,-.71,2.54,-.05,.008,0xb9bec0);b(1.65,3.93,3.97,5.37,.01,.02,0xaebfc6);
+// paredes da casa
+wall(1.53,1.65,-.12,8.81,[[1.35,2.85,1.1,2.1,1],[4.42,4.92,1.6,2.1,1]]);
+wall(1.53,5.13,-.12,0);
+wall(1.65,5.13,8.69,8.81,[[2.57,4.07,1.1,2.1,1]]);
+wall(5.01,5.13,0,3.97);wall(5.01,5.13,5.37,10.78);wall(5.01,5.13,-.71,-.12);
+wall(1.65,5.13,3.85,3.97,[[4.13,4.93,0,2.1]]);wall(1.65,5.13,5.37,5.49,[[4.13,4.93,0,2.1]]);
+wall(3.93,4.05,3.97,5.37,[[4.6,5.3,0,2.1]]);
+wall(5.13,7.88,2.54,2.66,[[5.25,7.75,0,2.1,1]]);wall(5.13,7.88,10.66,10.78,[[5.25,7.75,0,2.1,1]]);
+wall(5.13,7.88,-.83,-.71);wall(7.88,8,-.71,10.78);
+// folhas das portas
+b(4.89,4.93,3.05,3.85,0,Hd,D);b(4.89,4.93,5.49,6.29,0,Hd,D);b(3.23,3.93,5.26,5.3,0,Hd,D);
+// quartos
+b(1.7,3.63,1.44,2.98,0,.3,D);b(1.74,3.59,1.48,2.94,.3,.55,0xf0ede6);b(1.7,1.78,1.44,2.98,0,.95,D);for(const y of[1.6,2.31])b(1.84,2.2,y,y+.51,.55,.66,WH);b(2.75,3.6,1.46,2.96,.55,.58,0x5f86a6);
+b(2.56,4.06,6.71,8.65,0,.3,D);b(2.6,4.02,6.75,8.61,.3,.55,0xf0ede6);b(2.56,4.06,8.57,8.65,0,.95,D);for(const x of[2.66,3.35])b(x,x+.61,8.13,8.49,.55,.66,WH);b(2.6,4.02,6.73,7.7,.55,.58,0x5f86a6);
+for(const[x,y]of[[1.75,1.01],[1.75,3.14],[2.11,8.25],[4.24,8.25]])b(x,x+.34,y,y+.34,0,.5,D);
+// banheiro
+b(2.64,2.67,3.97,5.37,0,H,0x9fd0e0,.4);b(2.75,3.11,3.97,4.17,0,.8,WH);cy(2.93,4.34,.19,0,.42,WH);b(3.2,3.93,3.97,4.5,0,.85,D);b(3.3,3.83,4.04,4.43,.85,.9,WH);cy(2.1,4.1,.08,2,2.06,0x999999);
+// cozinha
+b(7.28,7.88,2.66,3.46,0,1.85,0xbfc5c9);b(7.31,7.88,3.46,5.26,0,.86,D);b(7.28,7.88,3.46,5.26,.86,.9,K);b(7.32,7.83,4.09,4.79,.9,.93,0xc9cdd0);
+for(const[x,y]of[[7.45,4.27],[7.69,4.27],[7.45,4.61],[7.69,4.61]])cy(x,y,.07,.93,.95,0x222222);
+b(6.02,7.88,5.26,5.86,0,.86,D);b(6,7.88,5.24,5.88,.86,.9,K);b(6.77,7.18,5.37,5.74,.9,.91,0x9aa1a6);b(6.02,7.88,5.86,5.96,0,1.06,D);b(6,7.88,5.86,6.17,1.06,1.1,K);
+for(const x of[6.3,6.8,7.19,7.66]){cy(x,6.4,.14,.72,.78,K);cy(x,6.4,.025,0,.72,0x999999);cy(x,6.4,.15,0,.02,0x999999)}
+// tanque
+b(7.16,7.81,1.4,2.37,0,.85,0xe8e8e8);b(7.27,7.7,1.5,1.85,.85,.87,0x9aa1a6);
+if(car){b(2.1,3.9,10,14.2,.3,.85,0xa33b3b);b(2.2,3.8,11.1,13,.85,1.4,0x6f97ab);b(2.2,3.8,11.4,12.8,1.4,1.45,0xa33b3b);
+for(const x of[2.16,3.84])for(const y of[10.75,13.45]){const t=mesh(new THREE.CylinderGeometry(.32,.32,.22,20),0x222222,X(x),.32,Z(y));t.rotation.z=Math.PI/2}}
+if(walk){const c=new THREE.MeshBasicMaterial({color:0xe9e6df});for(const[x0,x1,y0,y1]of[[1.53,5.13,-.12,8.81],[5.13,8,2.54,10.78]]){const t=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,.04,y1-y0),c);t.position.set(X((x0+x1)/2),2.82,Z((y0+y1)/2));G.add(t)}}
+else if(dim){label('Quarto 02 · 12,93 m²',3.3,3.2);label('Quarto 01 · 10,75 m²',3.1,6.3);label('Banho · 3,19 m²',2.9,4.95);label('Hall',4.5,4.65);label('Cozinha · 8,25 m²',6.5,3.1);label('Sala · 12,37 m²',6.45,7.2);label('Serviço · 8,93 m²',6.2,.4);label('Garagem · 41,07 m²',3.6,13.2);label('Área permeável · 29,06 m²',4,-3.2)}
+else if(!walk){label('Quarto 02',3.1,.75);label('Quarto 01',3.1,6.3);label('Sala',6.45,8);label('Cozinha',6.2,3.8)}
+cota(0,9.7,1.53,9.7,'1,53');
+cota(1.65,.3,5.01,.3,'3,36');cota(1.2,0,1.2,3.85,'3,85');cota(1.2,3.97,1.2,5.37,'1,40');cota(1.2,5.49,1.2,8.69,'3,20');
+cota(5.13,9.9,7.88,9.9,'2,75');cota(6.6,6.16,6.6,10.66,'4,50');cota(5.6,2.66,5.6,6.16,'3,50');
+cota(5.13,-1.15,8,-1.15,'2,87');cota(5.5,-.71,5.5,2.54,'3,25');
+cota(1.4,8.81,1.4,14.81,'6,00');cota(7.5,10.78,7.5,14.81,'4,03');cota(4.8,8.81,4.8,10.78,'1,97');
+draw()}
+let az=-.5,el=.98,di=31,tg=new THREE.Vector3();
+function room(){const i=(a,b,c,d)=>px>a&&px<b&&py>c&&py<d;return i(1.65,5.01,0,3.91)?'Quarto 02':i(1.65,3.99,3.91,5.43)?'Banho':i(3.99,5.07,3.91,5.43)?'Hall':i(1.65,5.01,5.43,8.75)?'Quarto 01':i(5.07,8,-.77,2.6)?'Área de serviço':i(5.07,8,2.6,6)?'Cozinha':i(5.07,8,6,10.72)?'Sala':py>8.75&&py<14.9?'Garagem':py<-.9?'Quintal':'Corredor'}
+function draw(){const w=box.clientWidth,H=box.clientHeight;R.setSize(w,H);C.aspect=w/H;C.fov=walk?(w<H?80:70):40;C.near=walk?.05:.1;C.updateProjectionMatrix();
+if(walk){C.position.set(X(px),1.6,Z(py));C.rotation.set(pitch,yaw,0,'YXZ');R.render(S,C);document.getElementById('room').textContent=room();return}
+const d=di*Math.max(1,.8/C.aspect);C.position.set(tg.x+d*Math.sin(az)*Math.cos(el),tg.y+d*Math.sin(el),tg.z+d*Math.cos(az)*Math.cos(el));C.lookAt(tg);R.render(S,C);
+for(const t of tags){const q=t.p.clone().project(C);t.d.hidden=q.z>1||Math.abs(q.x)>.95||Math.abs(q.y)>.97;t.d.style.left=(q.x+1)/2*w+'px';t.d.style.top=(1-q.y)/2*H+'px'}}
+const pt=new Map();let pinch=0;
+box.addEventListener('pointerdown',e=>{box.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);pinch=0});
+box.addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;pt.set(e.pointerId,[e.clientX,e.clientY]);
+if(walk){yaw+=(e.clientX-o[0])*.005;pitch=Math.min(1,Math.max(-1,pitch+(e.clientY-o[1])*.004));draw();return}
+if(pt.size===1){az-=(e.clientX-o[0])*.008;el=Math.min(1.55,Math.max(.05,el+(e.clientY-o[1])*.006))}else{const[a,b]=[...pt.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)di=Math.min(45,Math.max(5,di*pinch/n));pinch=n}draw()});
+for(const n of['pointerup','pointercancel'])box.addEventListener(n,e=>{pt.delete(e.pointerId);pinch=0});
+box.addEventListener('wheel',e=>{e.preventDefault();if(walk)return;di=Math.min(45,Math.max(5,di*(1+Math.sign(e.deltaY)*.08)));draw()},{passive:false});
+const $=i=>document.getElementById(i);
+const go=(a,e,d,x,z)=>{if(walk)setWalk(false);az=a;el=e;di=d;tg.set(x,0,z);draw()};
+$('iso').onclick=()=>go(-.5,.98,31,0,0);$('top').onclick=()=>go(0,1.56,31,0,0);$('in').onclick=()=>go(-.4,1,17,.3,Z(5));
+const sw=(id,f)=>$(id).onclick=e=>{e.target.setAttribute('aria-pressed',f());build()};
+sw('tall',()=>tall=!tall);sw('car',()=>car=!car);sw('dim',()=>dim=!dim);
+const keys=new Set(),map={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',ArrowRight:'r',KeyA:'sl',KeyD:'sr'};
+const free=(x,y)=>x>.3&&x<7.7&&y>-4.77&&y<14.63&&!solid.some(([a,b,c,d])=>Math.hypot(x-Math.max(a,Math.min(x,b)),y-Math.max(c,Math.min(y,d)))<.18);
+function step(dt){yaw+=(keys.has('l')-keys.has('r'))*1.9*dt;
+const f=keys.has('f')-keys.has('b'),s=keys.has('sr')-keys.has('sl');
+const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*1.6*dt,dy=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*1.6*dt;
+if(free(px+dx,py))px+=dx;if(free(px,py+dy))py+=dy}
+let last=0;function loop(t){if(!walk||!keys.size){last=0;return}if(last){step(Math.min(.05,(t-last)/1000));draw()}last=t;requestAnimationFrame(loop)}
+function press(k){const idle=!keys.size;keys.add(k);if(idle)requestAnimationFrame(loop)}
+function setWalk(v){walk=v;keys.clear();pt.clear();$('walk').setAttribute('aria-pressed',v);$('hud').hidden=$('help').hidden=!v;build()}
+$('walk').onclick=e=>{e.target.blur();if(!walk){px=6.4;py=9.2;yaw=0;pitch=-.08}setWalk(!walk)};
+addEventListener('keydown',e=>{const k=map[e.code];if(walk&&k){e.preventDefault();press(k)}});
+addEventListener('keyup',e=>keys.delete(map[e.code]));addEventListener('blur',()=>keys.clear());
+for(const btn of document.querySelectorAll('#pad button')){btn.addEventListener('pointerdown',e=>{e.stopPropagation();btn.setPointerCapture(e.pointerId);press(btn.dataset.k)});
+for(const n of['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(n,()=>keys.delete(btn.dataset.k))}
+$('pad').addEventListener('pointermove',e=>e.stopPropagation());
+addEventListener('resize',draw);build();
+</script>
 </body>
 </html>
